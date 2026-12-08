@@ -13,7 +13,7 @@ button{cursor:pointer}.primary{background:#1d513d;border-color:var(--green);font
 .canvasWrap{touch-action:none;width:100%;aspect-ratio:1.45/1;background:radial-gradient(ellipse at center,#243447,#121923 70%);border-radius:13px;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.measure{background:#202d3b;padding:10px;border-radius:12px}.measure input{margin-top:5px}
 .result{font-size:17px;font-weight:650;color:var(--green);margin:8px 0}.muted{font-size:12px;color:var(--muted)}.warning{border-left:3px solid #e0b45c;padding-left:10px;color:#e5d6b7;font-size:13px;line-height:1.45}
-.pointRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.pointRow:last-child{border:0}.tag{color:var(--yellow);font-weight:650}
+.pointRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.pointRow:last-child{border:0}.tag{color:var(--yellow);font-weight:650}.high{background:#49352b;border-radius:8px;padding:3px 7px;color:#ffbd91}.low{background:#203d52;border-radius:8px;padding:3px 7px;color:#9bd0ff}
 @media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style></head>
 <body><main>
@@ -43,7 +43,7 @@ button{cursor:pointer}.primary{background:#1d513d;border-color:var(--green);font
 <div class="row" style="margin-top:10px"><div class="field"><button id="left">↶ Влево</button></div><div class="field"><button id="right">Вправо ↷</button></div></div>
 <p class="muted">Схема условная: задняя сторона сверху, передняя снизу.</p>
 </div>
-<div class="panel"><div class="warning">Важно: расчёт сравнивает измерения, но сам по себе не определяет направление или величину регулировки. Связь точки замера с конкретным болтом зависит от геометрии головы и хода плёнки. Номер болта можно указывать только после проверки и калибровки на вашей линии. Не вращай болты только по автоматической подсказке.</div></div>
+<div class="panel"><div class="warning">Важно: расчёт сравнивает измерения, но сам по себе не определяет направление или величину регулировки. Связь точки замера с конкретным болтом зависит от геометрии головы и хода плёнки. Эта версия выделяет только места с отклонениями и не назначает регулировочный болт. Работу с регулировками промышленного экструдера должен выполнять обученный оператор по инструкции оборудования.</div></div>
 </main>
 <script>
 const names=['Задняя левая','Задняя правая','Передняя левая','Передняя правая','Середина сверху','Середина снизу'];
@@ -56,7 +56,7 @@ document.getElementById('calc').onclick=()=>{
  const t=document.getElementById('target').value.trim().replace(',','.'),target=t===''?null:Number(t);
  out.textContent='Среднее значение: '+fmt(avg)+' мм';
  det.textContent='Разброс между самой толстой и самой тонкой точкой: '+fmt(max-min)+' мм. Самая толстая: '+names[hi]+' ('+fmt(max)+' мм). Самая тонкая: '+names[lo]+' ('+fmt(min)+' мм).';
- list.innerHTML=v.map((x,i)=>`<div class="pointRow"><span>${names[i]}</span><span class="tag">${fmt(x)} мм · ${x>avg?'+':''}${fmt(x-avg)} от среднего</span></div>`).join('');
+ list.innerHTML=v.map((x,i)=>`<div class="pointRow"><span>${names[i]}${i===hi?' · максимум':i===lo?' · минимум':''}</span><span class="${i===hi?'high':i===lo?'low':'tag'}">${fmt(x)} мм · ${x>avg?'+':''}${fmt(x-avg)} от среднего</span></div>`).join('');
  if(target!==null&&Number.isFinite(target)&&target>0)det.textContent+=' Отклонение среднего от заданной толщины: '+(avg>target?'+':'')+fmt(avg-target)+' мм.';
 };
 const canvas=document.getElementById('roll'),ctx=canvas.getContext('2d');let angle=0,selected=null,drag=false,lastX=0;
