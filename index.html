@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10151d"><title>Карта толщины плёнки</title>
+<style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#19222e;--line:#344254;--text:#eef3f8;--muted:#a9b6c5;--green:#65d49a;--blue:#69aef7;--yellow:#ffcf66}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:760px;margin:auto;padding:16px 14px 34px}
+h1{font-size:23px;margin:6px 0}p{color:var(--muted);line-height:1.4;margin:6px 0 13px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap}.field{flex:1;min-width:135px}label{display:block;color:var(--muted);font-size:13px;margin:0 0 7px}
+input,select,button{font:inherit;color:var(--text);background:#222f3e;border:1px solid #46586d;border-radius:11px;padding:12px;width:100%;min-height:46px}
+button{cursor:pointer}.primary{background:#1d513d;border-color:var(--green);font-weight:650}
+.canvasWrap{touch-action:none;width:100%;aspect-ratio:1.45/1;background:radial-gradient(ellipse at center,#243447,#121923 70%);border-radius:13px;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.measure{background:#202d3b;padding:10px;border-radius:12px}.measure input{margin-top:5px}
+.result{font-size:17px;font-weight:650;color:var(--green);margin:8px 0}.muted{font-size:12px;color:var(--muted)}.warning{border-left:3px solid #e0b45c;padding-left:10px;color:#e5d6b7;font-size:13px;line-height:1.45}
+.pointRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.pointRow:last-child{border:0}.tag{color:var(--yellow);font-weight:650}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head>
+<body><main>
+<h1>Карта толщины плёнки</h1>
+<p>Введи шесть замеров. Приложение сравнит их между собой и выделит зоны с наибольшим отклонением.</p>
+<div class="panel"><div class="row">
+<div class="field"><label for="bolts">Болты на голове</label><select id="bolts"><option value="8">8 болтов</option><option value="10">10 болтов</option></select></div>
+<div class="field"><label for="folds">Плёнка</label><select id="folds"><option value="no">Без фальцев</option><option value="yes">С фальцами</option></select></div>
+</div></div>
+<div class="panel">
+<strong>Замеры толщины, мм</strong>
+<div class="grid" style="margin-top:12px">
+ <div class="measure"><label>Задняя левая</label><input inputmode="decimal" id="m0" placeholder="0,035"></div>
+ <div class="measure"><label>Задняя правая</label><input inputmode="decimal" id="m1" placeholder="0,035"></div>
+ <div class="measure"><label>Передняя левая</label><input inputmode="decimal" id="m2" placeholder="0,035"></div>
+ <div class="measure"><label>Передняя правая</label><input inputmode="decimal" id="m3" placeholder="0,035"></div>
+ <div class="measure"><label>Середина сверху</label><input inputmode="decimal" id="m4" placeholder="0,035"></div>
+ <div class="measure"><label>Середина снизу</label><input inputmode="decimal" id="m5" placeholder="0,035"></div>
+</div>
+<div style="margin-top:12px"><label for="target">Желаемая толщина, мм (необязательно)</label><input inputmode="decimal" id="target" placeholder="Например, 0,035"></div>
+<button class="primary" id="calc" style="margin-top:12px">Рассчитать замеры</button>
+</div>
+<div class="panel"><strong>Результат</strong><div id="result" class="result">Пока нет расчёта</div><div id="details" class="muted">Заполни все шесть точек и нажми «Рассчитать замеры».</div><div id="list"></div></div>
+<div class="panel">
+<label>Рулон на намотчике · можно вращать пальцем и отмечать проблемный сектор</label>
+<div class="canvasWrap"><canvas id="roll"></canvas></div>
+<div class="row" style="margin-top:10px"><div class="field"><button id="left">↶ Влево</button></div><div class="field"><button id="right">Вправо ↷</button></div></div>
+<p class="muted">Схема условная: задняя сторона сверху, передняя снизу.</p>
+</div>
+<div class="panel"><div class="warning">Важно: расчёт сравнивает измерения, но сам по себе не определяет направление или величину регулировки. Связь точки замера с конкретным болтом зависит от геометрии головы и хода плёнки. Номер болта можно указывать только после проверки и калибровки на вашей линии. Не вращай болты только по автоматической подсказке.</div></div>
+</main>
+<script>
+const names=['Задняя левая','Задняя правая','Передняя левая','Передняя правая','Середина сверху','Середина снизу'];
+const vals=()=>names.map((_,i)=>{let s=document.getElementById('m'+i).value.trim().replace(',','.');return s===''?NaN:Number(s)});
+function fmt(x){return x.toFixed(3).replace('.',',')}
+document.getElementById('calc').onclick=()=>{
+ const v=vals(),out=document.getElementById('result'),det=document.getElementById('details'),list=document.getElementById('list');
+ if(v.some(x=>!Number.isFinite(x)||x<=0)){out.textContent='Нужны все 6 корректных значений';det.textContent='Введи положительные значения толщины в миллиметрах.';list.innerHTML='';return}
+ const avg=v.reduce((a,b)=>a+b,0)/v.length, max=Math.max(...v),min=Math.min(...v),hi=v.indexOf(max),lo=v.indexOf(min);
+ const t=document.getElementById('target').value.trim().replace(',','.'),target=t===''?null:Number(t);
+ out.textContent='Среднее значение: '+fmt(avg)+' мм';
+ det.textContent='Разброс между самой толстой и самой тонкой точкой: '+fmt(max-min)+' мм. Самая толстая: '+names[hi]+' ('+fmt(max)+' мм). Самая тонкая: '+names[lo]+' ('+fmt(min)+' мм).';
+ list.innerHTML=v.map((x,i)=>`<div class="pointRow"><span>${names[i]}</span><span class="tag">${fmt(x)} мм · ${x>avg?'+':''}${fmt(x-avg)} от среднего</span></div>`).join('');
+ if(target!==null&&Number.isFinite(target)&&target>0)det.textContent+=' Отклонение среднего от заданной толщины: '+(avg>target?'+':'')+fmt(avg-target)+' мм.';
+};
+const canvas=document.getElementById('roll'),ctx=canvas.getContext('2d');let angle=0,selected=null,drag=false,lastX=0;
+function draw(){const w=canvas.clientWidth,h=canvas.clientHeight,cx=w/2,cy=h/2+3,rx=Math.min(w*.38,190),ry=Math.min(h*.29,90),n=+document.getElementById('bolts').value;
+ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
+let g=ctx.createLinearGradient(-rx,0,rx,0);g.addColorStop(0,'#526273');g.addColorStop(.5,'#c2ccd5');g.addColorStop(1,'#596a7b');ctx.fillStyle=g;ctx.strokeStyle='#d5dee7';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+ctx.strokeStyle='rgba(35,48,62,.45)';for(let i=0;i<13;i++){ctx.beginPath();ctx.ellipse(0,0,rx-i*4,ry-i*1.9,0,0,Math.PI*2);ctx.stroke()}
+for(let i=0;i<n;i++){let a=i/n*Math.PI*2-Math.PI/2,x=Math.cos(a)*rx*.82,y=Math.sin(a)*ry*.82;ctx.fillStyle=selected===i?'#ffcf66':'#172433';ctx.beginPath();ctx.arc(x,y,selected===i?15:11,0,Math.PI*2);ctx.fill();ctx.fillStyle=selected===i?'#172433':'#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(''+(i+1),x,y)}
+ctx.restore();ctx.fillStyle='#cbd7e3';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('ЗАДНЯЯ СТОРОНА',cx,17);ctx.fillText('ПЕРЕДНЯЯ СТОРОНА',cx,h-12);
+if(document.getElementById('folds').value==='yes'){ctx.fillStyle='#7fa9d8';ctx.fillText('ФАЛЬЦЫ',cx,cy+ry+24)}}
+function resize(){let r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=r.width*d;canvas.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
+function pick(x,y){let w=canvas.clientWidth,h=canvas.clientHeight,cx=w/2,cy=h/2+3,rx=Math.min(w*.38,190),ry=Math.min(h*.29,90),n=+document.getElementById('bolts').value,a=Math.atan2((y-cy)/ry,(x-cx)/rx)-angle+Math.PI/2;a=(a%(Math.PI*2)+Math.PI*2)%(Math.PI*2);selected=Math.round(a/(Math.PI*2)*n)%n;draw()}
+canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;canvas.setPointerCapture(e.pointerId);let r=canvas.getBoundingClientRect();pick(e.clientX-r.left,e.clientY-r.top)});
+canvas.addEventListener('pointermove',e=>{if(drag){angle+=(e.clientX-lastX)*.008;lastX=e.clientX;draw()}});canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);
+document.getElementById('left').onclick=()=>{angle-=.18;draw()};document.getElementById('right').onclick=()=>{angle+=.18;draw()};
+document.getElementById('bolts').onchange=()=>{selected=null;draw()};document.getElementById('folds').onchange=draw;new ResizeObserver(resize).observe(canvas);
+</script></body></html>
